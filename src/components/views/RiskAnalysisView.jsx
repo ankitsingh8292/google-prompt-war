@@ -1,24 +1,16 @@
-import { lazy, Suspense } from 'react';
 import { AlertCircle, Calculator, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
 import {
-  calculateRiskScore,
+  getAtRiskStudents,
   getDashboardKpis,
-  getRiskCategory,
   getRiskDistribution,
 } from '../../data/mockData';
+import { LazyRiskDistributionChart } from '../charts/LazyCharts';
 import { KpiCard } from '../common/KpiCard';
-import { ChartLoadingFallback } from '../common/LoadingFallback';
 import { RiskBadge } from '../common/RiskBadge';
 import { SectionCard } from '../common/SectionCard';
 import { StudentTable } from '../students/StudentTable';
 
-const RiskDistributionChart = lazy(() =>
-  import('../charts/RiskDistributionChart').then((m) => ({
-    default: m.RiskDistributionChart,
-  }))
-);
-
-export function RiskAnalysisView({ students, passThreshold }) {
+export function RiskAnalysisView({ students, passThreshold, attendanceThreshold = 75 }) {
   const kpis = getDashboardKpis(students, passThreshold);
   const riskData = getRiskDistribution(students);
 
@@ -26,17 +18,7 @@ export function RiskAnalysisView({ students, passThreshold }) {
   const mediumCount = riskData.find((d) => d.level === 'Medium')?.value ?? 0;
   const highCount = riskData.find((d) => d.level === 'High')?.value ?? 0;
 
-  const flaggedStudents = students
-    .map((student) => {
-      const riskScore = calculateRiskScore(student.marks, student.attendance);
-      return {
-        ...student,
-        riskScore,
-        riskLevel: getRiskCategory(riskScore),
-      };
-    })
-    .filter((s) => s.riskLevel !== 'Low')
-    .sort((a, b) => b.riskScore - a.riskScore);
+  const flaggedStudents = getAtRiskStudents(students);
 
   return (
     <>
@@ -81,10 +63,12 @@ export function RiskAnalysisView({ students, passThreshold }) {
             <code className="formula-code">
               riskScore = 0.6 × (100 − averageMarks) + 0.4 × (100 − attendance)
             </code>
-            <p className="criteria-desc" style={{ marginTop: 8 }}>
+            <p className="criteria-desc formula-desc">
               Academic performance deficit contributes <strong>60%</strong> and attendance deficit
               contributes <strong>40%</strong>, producing a score from <strong>0</strong> (100%
               marks &amp; 100% attendance) to <strong>100</strong> (0% marks &amp; 0% attendance).
+              Attendance values below the configured <strong>{attendanceThreshold}%</strong>{' '}
+              benchmark are highlighted in student tables.
             </p>
           </div>
 
@@ -138,20 +122,11 @@ export function RiskAnalysisView({ students, passThreshold }) {
         </div>
       </section>
 
-      <Suspense
-        fallback={
-          <ChartLoadingFallback
-            title="Risk Distribution"
-            subtitle="Cohort breakdown by academic and attendance risk tier"
-            height={260}
-          />
-        }
-      >
-        <RiskDistributionChart data={riskData} />
-      </Suspense>
+      <LazyRiskDistributionChart data={riskData} />
 
       <StudentTable
         students={flaggedStudents}
+        attendanceThreshold={attendanceThreshold}
         title="Students Needing Attention (Medium & High Risk)"
         subtitle="Sorted from highest risk score to lowest (score >= 35)"
       />

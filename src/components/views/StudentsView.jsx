@@ -8,12 +8,19 @@ import { CsvUploadControls } from '../common/CsvUploadControls';
 import { KpiCard } from '../common/KpiCard';
 import { StudentTable } from '../students/StudentTable';
 
-export function StudentsView({ students, passThreshold, csvControlsProps }) {
+export function StudentsView({
+  students,
+  passThreshold,
+  attendanceThreshold = 75,
+  csvControlsProps,
+}) {
   const kpis = getDashboardKpis(students, passThreshold);
   const lowRiskCount = students.filter(
     (s) => getRiskCategory(calculateRiskScore(s.marks, s.attendance)) === 'Low'
   ).length;
-  const highAttendanceCount = students.filter((s) => s.attendance >= 85).length;
+  const targetAttendanceCount = students.filter(
+    (s) => s.attendance >= attendanceThreshold
+  ).length;
 
   return (
     <>
@@ -35,10 +42,10 @@ export function StudentsView({ students, passThreshold, csvControlsProps }) {
           accent="purple"
         />
         <KpiCard
-          label="High Attendance (>=85%)"
-          value={highAttendanceCount}
+          label={`Attendance (>=${attendanceThreshold}%)`}
+          value={targetAttendanceCount}
           icon={UserCheck}
-          caption="Consistent presence"
+          caption="Meeting benchmark"
           accent="navy"
         />
         <KpiCard
@@ -52,6 +59,7 @@ export function StudentsView({ students, passThreshold, csvControlsProps }) {
 
       <StudentTable
         students={students}
+        attendanceThreshold={attendanceThreshold}
         title="All Enrolled Students"
         subtitle="Filter by risk badge or search by name, ID, and department"
       />

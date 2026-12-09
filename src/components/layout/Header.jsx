@@ -64,10 +64,11 @@ export function Header({
           </div>
         )}
 
-        <label className="term-select-wrapper" aria-label="Select academic term">
+        <label className="term-select-wrapper">
           <Calendar size={15} strokeWidth={2} aria-hidden="true" />
           <select
             className="term-select"
+            aria-label="Select academic term"
             value={selectedTerm}
             onChange={(e) => onTermChange(e.target.value)}
           >

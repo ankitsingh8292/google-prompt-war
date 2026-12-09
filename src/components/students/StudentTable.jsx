@@ -7,8 +7,14 @@ import { SectionCard } from '../common/SectionCard';
 const RISK_FILTERS = ['All', 'Low', 'Medium', 'High'];
 
 function getInitials(name) {
-  return name
-    .split(' ')
+  const parts = String(name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) {
+    return 'ST';
+  }
+  return parts
     .map((part) => part[0])
     .join('')
     .slice(0, 2)
@@ -17,6 +23,7 @@ function getInitials(name) {
 
 export function StudentTable({
   students,
+  attendanceThreshold = 75,
   title = 'Student Performance Roster',
   subtitle = 'Individual academic marks, attendance rate, risk score, and risk category',
   defaultRiskFilter = 'All',
@@ -45,9 +52,9 @@ export function StudentTable({
       const matchesRisk = riskFilter === 'All' || student.riskLevel === riskFilter;
       const matchesQuery =
         !query ||
-        student.name.toLowerCase().includes(query) ||
-        student.id.toLowerCase().includes(query) ||
-        student.department.toLowerCase().includes(query);
+        String(student.name ?? '').toLowerCase().includes(query) ||
+        String(student.id ?? '').toLowerCase().includes(query) ||
+        String(student.department ?? '').toLowerCase().includes(query);
 
       return matchesRisk && matchesQuery;
     });
@@ -112,45 +119,50 @@ export function StudentTable({
               </tr>
             ) : (
               filteredStudents.map((student) => {
-                const isLowAttendance = student.attendance < 70;
-                const isNegativeTrend = student.trend.startsWith('-');
+                const attendanceVal = Math.min(100, Math.max(0, Number(student.attendance) || 0));
+                const isLowAttendance = attendanceVal < attendanceThreshold;
+                const trendText = String(student.trend ?? '0.0%');
+                const isNegativeTrend = trendText.startsWith('-');
                 const tierClass = student.riskLevel.toLowerCase();
+                const displayName = String(student.name || 'Unnamed Student');
 
                 return (
                   <tr key={student.id}>
                     <td>
                       <div className="student-cell">
-                        <div className="student-avatar">{getInitials(student.name)}</div>
+                        <div className="student-avatar">{getInitials(displayName)}</div>
                         <div>
-                          <div className="student-name">{student.name}</div>
+                          <div className="student-name">{displayName}</div>
                           <div className="student-id">{student.id}</div>
                         </div>
                       </div>
                     </td>
-                    <td>{student.department}</td>
-                    <td>{student.semester}</td>
+                    <td>{student.department || '—'}</td>
+                    <td>{student.semester || '—'}</td>
                     <td>
-                      <div className="progress-cell">
+                      <div
+                        className="progress-cell"
+                        title={
+                          isLowAttendance
+                            ? `Below ${attendanceThreshold}% attendance benchmark`
+                            : undefined
+                        }
+                      >
                         <div className="progress-track">
                           <div
                             className={`progress-fill ${isLowAttendance ? 'low-attendance' : ''}`}
-                            style={{ width: `${student.attendance}%` }}
+                            style={{ width: `${attendanceVal}%` }}
                           />
                         </div>
-                        <span className="progress-value">{student.attendance}%</span>
+                        <span className="progress-value">{attendanceVal}%</span>
                       </div>
                     </td>
                     <td>
                       <strong>{student.marks}%</strong>
                     </td>
-                    <td>{student.assignmentsCompleted}</td>
-                    <td
-                      style={{
-                        color: isNegativeTrend ? 'var(--risk-high-text)' : 'var(--risk-low-text)',
-                        fontWeight: 600,
-                      }}
-                    >
-                      {student.trend}
+                    <td>{student.assignmentsCompleted || '—'}</td>
+                    <td className={isNegativeTrend ? 'trend-negative' : 'trend-positive'}>
+                      {trendText}
                     </td>
                     <td>
                       <span className={`risk-score-pill ${tierClass}`}>

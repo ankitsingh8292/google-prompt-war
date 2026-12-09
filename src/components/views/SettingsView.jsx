@@ -1,6 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Save } from 'lucide-react';
 import { SectionCard } from '../common/SectionCard';
+
+function clampPercentage(rawValue, fallback) {
+  if (rawValue === '' || rawValue === null || rawValue === undefined) {
+    return fallback;
+  }
+  const num = Number(rawValue);
+  if (!Number.isFinite(num)) {
+    return fallback;
+  }
+  return Math.min(100, Math.max(0, num));
+}
 
 export function SettingsView({
   passThreshold,
@@ -11,17 +22,36 @@ export function SettingsView({
   const [attendanceInput, setAttendanceInput] = useState(attendanceThreshold);
   const [weeklyDigest, setWeeklyDigest] = useState(true);
   const [savedMessage, setSavedMessage] = useState(false);
+  const savedTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) {
+        clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const cleanPass = Math.min(100, Math.max(0, Number(passInput) || 50));
-    const cleanAttendance = Math.min(100, Math.max(0, Number(attendanceInput) || 75));
+    const cleanPass = clampPercentage(passInput, 50);
+    const cleanAttendance = clampPercentage(attendanceInput, 75);
+
+    setPassInput(cleanPass);
+    setAttendanceInput(cleanAttendance);
     onSaveThresholds({
       passThreshold: cleanPass,
       attendanceThreshold: cleanAttendance,
     });
+
     setSavedMessage(true);
-    setTimeout(() => setSavedMessage(false), 3000);
+    if (savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = setTimeout(() => {
+      setSavedMessage(false);
+      savedTimerRef.current = null;
+    }, 3000);
   };
 
   return (
@@ -31,8 +61,9 @@ export function SettingsView({
     >
       <form className="settings-form" onSubmit={handleSubmit}>
         {savedMessage && (
-          <div className="saved-banner">
-            Dashboard thresholds updated. Pass percentage KPIs now reflect your changes.
+          <div className="saved-banner" role="status">
+            Dashboard thresholds updated. Pass percentage KPIs and attendance benchmarks now
+            reflect your changes.
           </div>
         )}
 
@@ -80,7 +111,7 @@ export function SettingsView({
             checked={weeklyDigest}
             onChange={(e) => setWeeklyDigest(e.target.checked)}
             aria-label="Toggle weekly department summary digest"
-            style={{ width: 18, height: 18, accentColor: '#6d28d9', cursor: 'pointer' }}
+            className="toggle-checkbox"
           />
         </div>
 

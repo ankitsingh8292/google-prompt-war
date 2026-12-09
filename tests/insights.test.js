@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { STUDENTS } from '../src/data/mockData.js';
 import { buildAnonymizedCohortSummary } from '../src/utils/insightsPayload.js';
@@ -453,5 +454,48 @@ test('production rejects missing or invalid client IP with 400 before rate limit
   assert.equal(ipv6Res.statusCode, 200);
   assert.equal(rateLimiterCalls, 1);
   assert.equal(seenIdentifiers[0], '2001:db8::1');
+  assert.equal(geminiStats.calls, 1);
+});
+
+test('streamed request bodies enforce 64 KB limit and process valid streams', async () => {
+  const validSummary = buildAnonymizedCohortSummary(STUDENTS);
+  const geminiStats = { calls: 0 };
+  const mockClient = createMockGeminiClient(geminiStats);
+
+  const handler = createInsightsHandler({
+    apiKey: 'mock-server-key',
+    isProduction: false,
+    client: mockClient,
+  });
+
+  // 1. Valid streamed JSON body -> 200
+  const validStreamReq = new EventEmitter();
+  validStreamReq.method = 'POST';
+  validStreamReq.headers = { ...JSON_HEADERS };
+  const validPayload = JSON.stringify({ summary: validSummary });
+  const okRes = createMockRes();
+  const okPromise = handler(validStreamReq, okRes);
+  setImmediate(() => {
+    validStreamReq.emit('data', Buffer.from(validPayload.slice(0, 120), 'utf8'));
+    validStreamReq.emit('data', Buffer.from(validPayload.slice(120), 'utf8'));
+    validStreamReq.emit('end');
+  });
+  await okPromise;
+  assert.equal(okRes.statusCode, 200);
+  assert.equal(geminiStats.calls, 1);
+
+  // 2. Oversized streamed JSON body (> 64 KB) -> 413 without calling Gemini
+  const oversizedStreamReq = new EventEmitter();
+  oversizedStreamReq.method = 'POST';
+  oversizedStreamReq.headers = { ...JSON_HEADERS };
+  const tooLargeRes = createMockRes();
+  const tooLargePromise = handler(oversizedStreamReq, tooLargeRes);
+  setImmediate(() => {
+    oversizedStreamReq.emit('data', Buffer.alloc(36 * 1024, 'a'));
+    oversizedStreamReq.emit('data', Buffer.alloc(36 * 1024, 'b'));
+    oversizedStreamReq.emit('end');
+  });
+  await tooLargePromise;
+  assert.equal(tooLargeRes.statusCode, 413);
   assert.equal(geminiStats.calls, 1);
 });

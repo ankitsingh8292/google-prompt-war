@@ -25,6 +25,7 @@ export function Sidebar({
   onClose,
   selectedTerm,
   highRiskCount,
+  departmentCount = 5,
 }) {
   const handleNavigation = (id) => {
     onSelectTab(id);
@@ -92,7 +93,9 @@ export function Sidebar({
           <div className="term-card">
             <div className="term-card-label">Active Academic Term</div>
             <div className="term-card-value">{selectedTerm}</div>
-            <div className="term-card-meta">5 Departments • Cohort Analytics</div>
+            <div className="term-card-meta">
+              {departmentCount} Department{departmentCount === 1 ? '' : 's'} • Cohort Analytics
+            </div>
           </div>
         </div>
       </aside>

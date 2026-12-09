@@ -1,18 +1,9 @@
-import { lazy, Suspense } from 'react';
 import { getSubjectAnalytics, getTrendAnalytics } from '../../data/mockData';
-import { ChartLoadingFallback } from '../common/LoadingFallback';
+import {
+  LazyPerformanceTrendChart,
+  LazySubjectPerformanceChart,
+} from '../charts/LazyCharts';
 import { SectionCard } from '../common/SectionCard';
-
-const SubjectPerformanceChart = lazy(() =>
-  import('../charts/SubjectPerformanceChart').then((m) => ({
-    default: m.SubjectPerformanceChart,
-  }))
-);
-const PerformanceTrendChart = lazy(() =>
-  import('../charts/PerformanceTrendChart').then((m) => ({
-    default: m.PerformanceTrendChart,
-  }))
-);
 
 export function AnalyticsView({ students, isCustomUpload, passThreshold }) {
   const subjectAnalytics = getSubjectAnalytics(students, isCustomUpload, passThreshold);
@@ -26,33 +17,15 @@ export function AnalyticsView({ students, isCustomUpload, passThreshold }) {
   return (
     <>
       <section className="charts-grid-top">
-        <Suspense
-          fallback={
-            <ChartLoadingFallback
-              title={subjectChartTitle}
-              subtitle={subjectAnalytics.subtitle}
-            />
-          }
-        >
-          <SubjectPerformanceChart
-            data={subjectAnalytics.data}
-            title={subjectChartTitle}
-            subtitle={subjectAnalytics.subtitle}
-          />
-        </Suspense>
-        <Suspense
-          fallback={
-            <ChartLoadingFallback
-              title="Student Performance Trend"
-              subtitle={trendAnalytics.subtitle}
-            />
-          }
-        >
-          <PerformanceTrendChart
-            data={trendAnalytics.data}
-            subtitle={trendAnalytics.subtitle}
-          />
-        </Suspense>
+        <LazySubjectPerformanceChart
+          data={subjectAnalytics.data}
+          title={subjectChartTitle}
+          subtitle={subjectAnalytics.subtitle}
+        />
+        <LazyPerformanceTrendChart
+          data={trendAnalytics.data}
+          subtitle={trendAnalytics.subtitle}
+        />
       </section>
 
       <SectionCard

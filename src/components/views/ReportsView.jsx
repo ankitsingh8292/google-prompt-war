@@ -1,30 +1,18 @@
 import { Download, FileSpreadsheet } from 'lucide-react';
-import { calculateRiskScore, getRiskCategory, TERM_REPORTS } from '../../data/mockData';
-import { buildStudentReportCsv } from '../../utils/csvExport';
+import { getAtRiskStudents, TERM_REPORTS } from '../../data/mockData';
+import { buildStudentReportCsv, downloadCsvFile } from '../../utils/csvExport';
 import { SectionCard } from '../common/SectionCard';
 
-function downloadCsv(filename, students) {
-  const csvContent = buildStudentReportCsv(students);
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
-
 export function ReportsView({ students, selectedTerm }) {
-  const atRiskStudents = students.filter(
-    (s) => getRiskCategory(calculateRiskScore(s.marks, s.attendance)) !== 'Low'
-  );
+  const atRiskStudents = getAtRiskStudents(students);
 
   const handleDownload = (report) => {
     const subset = report.category === 'Risk Analysis' ? atRiskStudents : students;
     const slug = report.id.toLowerCase();
-    downloadCsv(`${slug}-${selectedTerm.replace(/\s+/g, '-').toLowerCase()}.csv`, subset);
+    downloadCsvFile(
+      `${slug}-${selectedTerm.replace(/\s+/g, '-').toLowerCase()}.csv`,
+      buildStudentReportCsv(subset)
+    );
   };
 
   return (
@@ -48,9 +36,7 @@ export function ReportsView({ students, selectedTerm }) {
                   <div className="student-id">
                     {report.category} • Generated {report.generatedOn} • {count} records
                   </div>
-                  <p className="criteria-desc" style={{ marginTop: 4 }}>
-                    {report.description}
-                  </p>
+                  <p className="criteria-desc report-desc">{report.description}</p>
                 </div>
               </div>
 

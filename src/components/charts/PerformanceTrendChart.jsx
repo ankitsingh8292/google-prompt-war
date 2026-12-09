@@ -8,23 +8,13 @@ import {
   YAxis,
 } from 'recharts';
 import { SectionCard } from '../common/SectionCard';
+import { ChartTooltip } from './ChartTooltip';
 
 function TrendTooltip({ active, payload, label }) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
-
-  return (
-    <div className="custom-tooltip">
-      <div className="custom-tooltip-label">{label} Assessment</div>
-      {payload.map((entry) => (
-        <div key={entry.dataKey} className="custom-tooltip-row">
-          <span>{entry.name}</span>
-          <span className="custom-tooltip-val">{entry.value}%</span>
-        </div>
-      ))}
-    </div>
-  );
+  return <ChartTooltip title={`${label} Assessment`} payload={payload} />;
 }
 
 export function PerformanceTrendChart({
