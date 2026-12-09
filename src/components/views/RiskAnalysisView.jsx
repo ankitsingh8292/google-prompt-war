@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { AlertCircle, Calculator, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
 import {
   calculateRiskScore,
@@ -5,11 +6,17 @@ import {
   getRiskCategory,
   getRiskDistribution,
 } from '../../data/mockData';
-import { RiskDistributionChart } from '../charts/RiskDistributionChart';
 import { KpiCard } from '../common/KpiCard';
+import { ChartLoadingFallback } from '../common/LoadingFallback';
 import { RiskBadge } from '../common/RiskBadge';
 import { SectionCard } from '../common/SectionCard';
 import { StudentTable } from '../students/StudentTable';
+
+const RiskDistributionChart = lazy(() =>
+  import('../charts/RiskDistributionChart').then((m) => ({
+    default: m.RiskDistributionChart,
+  }))
+);
 
 export function RiskAnalysisView({ students, passThreshold }) {
   const kpis = getDashboardKpis(students, passThreshold);
@@ -131,7 +138,17 @@ export function RiskAnalysisView({ students, passThreshold }) {
         </div>
       </section>
 
-      <RiskDistributionChart data={riskData} />
+      <Suspense
+        fallback={
+          <ChartLoadingFallback
+            title="Risk Distribution"
+            subtitle="Cohort breakdown by academic and attendance risk tier"
+            height={260}
+          />
+        }
+      >
+        <RiskDistributionChart data={riskData} />
+      </Suspense>
 
       <StudentTable
         students={flaggedStudents}
