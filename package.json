@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@google/genai": "^3.8.0",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.89.0",
     "papaparse": "^5.7.1",

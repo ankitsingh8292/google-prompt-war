@@ -11,6 +11,12 @@ function edupulseApiPlugin(mode) {
   if (env.GEMINI_MODEL && !process.env.GEMINI_MODEL) {
     process.env.GEMINI_MODEL = env.GEMINI_MODEL;
   }
+  if (env.UPSTASH_REDIS_REST_URL && !process.env.UPSTASH_REDIS_REST_URL) {
+    process.env.UPSTASH_REDIS_REST_URL = env.UPSTASH_REDIS_REST_URL;
+  }
+  if (env.UPSTASH_REDIS_REST_TOKEN && !process.env.UPSTASH_REDIS_REST_TOKEN) {
+    process.env.UPSTASH_REDIS_REST_TOKEN = env.UPSTASH_REDIS_REST_TOKEN;
+  }
 
   const attachMiddleware = (middlewares) => {
     middlewares.use('/api/insights', async (req, res, next) => {

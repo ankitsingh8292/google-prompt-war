@@ -71,5 +71,7 @@ The `/api/insights` endpoint is implemented as a standard serverless function in
    - **Serverless Function**: Vercel automatically deploys `api/insights.js` at `/api/insights`.
 3. In **Project Settings → Environment Variables**, add:
    - `GEMINI_API_KEY` = your Gemini API key (Production, Preview, Development).
+   - `UPSTASH_REDIS_REST_URL` = your Upstash Redis REST URL (required in production for 5 req/IP/min rate limiting; fails closed with HTTP 503 if omitted).
+   - `UPSTASH_REDIS_REST_TOKEN` = your Upstash Redis REST token.
    - *(Optional)* `GEMINI_MODEL` = `gemini-3.5-flash-lite`.
-4. Redeploy so the serverless function picks up `process.env.GEMINI_API_KEY`.
+4. Redeploy so the serverless function picks up `process.env.GEMINI_API_KEY` and Upstash Redis credentials.
