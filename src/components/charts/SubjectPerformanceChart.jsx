@@ -8,25 +8,14 @@ import {
   YAxis,
 } from 'recharts';
 import { SectionCard } from '../common/SectionCard';
+import { ChartTooltip } from './ChartTooltip';
 
 function SubjectTooltip({ active, payload, label }) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
-
-  const row = payload[0]?.payload;
-
-  return (
-    <div className="custom-tooltip">
-      <div className="custom-tooltip-label">{row?.subject || label}</div>
-      {payload.map((entry) => (
-        <div key={entry.dataKey} className="custom-tooltip-row">
-          <span>{entry.name}</span>
-          <span className="custom-tooltip-val">{entry.value}%</span>
-        </div>
-      ))}
-    </div>
-  );
+  const title = payload[0]?.payload?.subject || label;
+  return <ChartTooltip title={title} payload={payload} />;
 }
 
 export function SubjectPerformanceChart({

@@ -1587,10 +1587,35 @@
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton-line,
-  .skeleton-block {
+  .skeleton-block,
+  .fallback-spinner,
+  .spin-icon {
     animation: none;
   }
-  .fallback-spinner {
-    animation: none;
-  }
+}
+
+/* Utility Text & Control Helpers */
+.trend-positive {
+  color: var(--risk-low-text);
+  font-weight: 600;
+}
+
+.trend-negative {
+  color: var(--risk-high-text);
+  font-weight: 600;
+}
+
+.toggle-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--purple-600);
+  cursor: pointer;
+}
+
+.formula-desc {
+  margin-top: 8px;
+}
+
+.report-desc {
+  margin-top: 4px;
 }

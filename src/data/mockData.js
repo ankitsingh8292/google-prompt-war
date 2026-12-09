@@ -333,23 +333,60 @@ export function getDepartmentStanding(students) {
   students.forEach((student) => {
     const dept = student.department || 'General';
     if (!groups.has(dept)) {
-      groups.set(dept, { count: 0, totalMarks: 0, totalAttendance: 0 });
+      groups.set(dept, {
+        count: 0,
+        totalMarks: 0,
+        totalAttendance: 0,
+        totalRiskScore: 0,
+        highRiskCount: 0,
+      });
     }
     const entry = groups.get(dept);
+    const riskScore = calculateRiskScore(student.marks, student.attendance);
+    const category = getRiskCategory(riskScore);
+
     entry.count += 1;
     entry.totalMarks += student.marks;
     entry.totalAttendance += student.attendance;
+    entry.totalRiskScore += riskScore;
+    if (category === 'High') {
+      entry.highRiskCount += 1;
+    }
   });
 
   return Array.from(groups.entries())
-    .map(([dept, stats]) => ({
-      dept,
-      students: stats.count,
-      avgMarksNum: stats.totalMarks / stats.count,
-      avgMarks: `${(stats.totalMarks / stats.count).toFixed(1)}%`,
-      attendance: `${(stats.totalAttendance / stats.count).toFixed(1)}%`,
-    }))
+    .map(([dept, stats]) => {
+      const averageMarks = Number((stats.totalMarks / stats.count).toFixed(1));
+      const averageAttendance = Number((stats.totalAttendance / stats.count).toFixed(1));
+      const averageRiskScore = Number((stats.totalRiskScore / stats.count).toFixed(1));
+
+      return {
+        dept,
+        students: stats.count,
+        avgMarksNum: stats.totalMarks / stats.count,
+        avgMarks: `${averageMarks.toFixed(1)}%`,
+        attendance: `${averageAttendance.toFixed(1)}%`,
+        averageMarks,
+        averageAttendance,
+        averageRiskScore,
+        highRiskCount: stats.highRiskCount,
+      };
+    })
     .sort((a, b) => b.avgMarksNum - a.avgMarksNum);
+}
+
+export function getAtRiskStudents(students) {
+  return students
+    .map((student) => {
+      const riskScore = calculateRiskScore(student.marks, student.attendance);
+      return {
+        ...student,
+        riskScore,
+        riskLevel: getRiskCategory(riskScore),
+      };
+    })
+    .filter((student) => student.riskLevel !== 'Low')
+    .sort((a, b) => b.riskScore - a.riskScore);
 }
 
 function makeShortName(label) {
@@ -364,6 +401,34 @@ function makeShortName(label) {
       .slice(0, 6);
   }
   return trimmed.slice(0, 8);
+}
+
+function buildGroupSubjectMetrics(groupMap, passThreshold) {
+  return Array.from(groupMap.entries()).map(([subject, scores]) => {
+    const avg = scores.reduce((sum, v) => sum + v, 0) / scores.length;
+    const passed = scores.filter((v) => v >= passThreshold).length;
+    const highest = Math.max(...scores);
+    return {
+      subject,
+      shortName: makeShortName(subject),
+      avgMarks: Number(avg.toFixed(1)),
+      passRate: Number(((passed / scores.length) * 100).toFixed(1)),
+      highestMarks: Number(highest.toFixed(1)),
+    };
+  });
+}
+
+function groupScoresByKey(students, getKey) {
+  const grouped = new Map();
+  students.forEach((student) => {
+    const key = getKey(student);
+    if (!key) return;
+    if (!grouped.has(key)) {
+      grouped.set(key, []);
+    }
+    grouped.get(key).push(student.marks);
+  });
+  return grouped;
 }
 
 export function getSubjectAnalytics(students, isCustomUpload, passThreshold = 50) {
@@ -391,19 +456,7 @@ export function getSubjectAnalytics(students, isCustomUpload, passThreshold = 50
   });
 
   if (subjectTotals.size > 0) {
-    const data = Array.from(subjectTotals.entries()).map(([subject, scores]) => {
-      const avg = scores.reduce((sum, v) => sum + v, 0) / scores.length;
-      const passed = scores.filter((v) => v >= passThreshold).length;
-      const highest = Math.max(...scores);
-      return {
-        subject,
-        shortName: makeShortName(subject),
-        avgMarks: Number(avg.toFixed(1)),
-        passRate: Number(((passed / scores.length) * 100).toFixed(1)),
-        highestMarks: Number(highest.toFixed(1)),
-      };
-    });
-
+    const data = buildGroupSubjectMetrics(subjectTotals, passThreshold);
     return {
       mode: 'uploaded-subject-columns',
       subtitle: `Calculated from ${data.length} subject column${data.length === 1 ? '' : 's'} in uploaded CSV`,
@@ -412,64 +465,24 @@ export function getSubjectAnalytics(students, isCustomUpload, passThreshold = 50
   }
 
   // 2. Check if uploaded students have a categorical 'subject' field
-  const bySubjectField = new Map();
-  students.forEach((student) => {
-    if (student.subject) {
-      if (!bySubjectField.has(student.subject)) {
-        bySubjectField.set(student.subject, []);
-      }
-      bySubjectField.get(student.subject).push(student.marks);
-    }
-  });
-
+  const bySubjectField = groupScoresByKey(students, (student) => student.subject);
   if (bySubjectField.size > 0) {
-    const data = Array.from(bySubjectField.entries()).map(([subject, scores]) => {
-      const avg = scores.reduce((sum, v) => sum + v, 0) / scores.length;
-      const passed = scores.filter((v) => v >= passThreshold).length;
-      const highest = Math.max(...scores);
-      return {
-        subject,
-        shortName: makeShortName(subject),
-        avgMarks: Number(avg.toFixed(1)),
-        passRate: Number(((passed / scores.length) * 100).toFixed(1)),
-        highestMarks: Number(highest.toFixed(1)),
-      };
-    });
-
     return {
       mode: 'uploaded-subject-field',
       subtitle: 'Calculated from subject column in uploaded CSV',
-      data,
+      data: buildGroupSubjectMetrics(bySubjectField, passThreshold),
     };
   }
 
   // 3. Fallback: aggregate by department when no subject columns exist in CSV
-  const byDepartment = new Map();
-  students.forEach((student) => {
-    const dept = student.department || 'General';
-    if (!byDepartment.has(dept)) {
-      byDepartment.set(dept, []);
-    }
-    byDepartment.get(dept).push(student.marks);
-  });
-
-  const data = Array.from(byDepartment.entries()).map(([dept, scores]) => {
-    const avg = scores.reduce((sum, v) => sum + v, 0) / scores.length;
-    const passed = scores.filter((v) => v >= passThreshold).length;
-    const highest = Math.max(...scores);
-    return {
-      subject: dept,
-      shortName: makeShortName(dept),
-      avgMarks: Number(avg.toFixed(1)),
-      passRate: Number(((passed / scores.length) * 100).toFixed(1)),
-      highestMarks: Number(highest.toFixed(1)),
-    };
-  });
-
+  const byDepartment = groupScoresByKey(
+    students,
+    (student) => student.department || 'General'
+  );
   return {
     mode: 'department-fallback',
     subtitle: 'Department-level performance (upload subject columns for subject breakdown)',
-    data,
+    data: buildGroupSubjectMetrics(byDepartment, passThreshold),
   };
 }
 

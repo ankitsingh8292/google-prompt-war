@@ -6,6 +6,7 @@ import {
   STUDENTS,
 } from './data/mockData';
 import { parseStudentCsv } from './utils/csvParser';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ViewLoadingFallback } from './components/common/LoadingFallback';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
@@ -48,6 +49,9 @@ export function App() {
   const highRiskCount = students.filter(
     (s) => getRiskCategory(calculateRiskScore(s.marks, s.attendance)) === 'High'
   ).length;
+  const departmentCount = new Set(
+    students.map((s) => s.department).filter(Boolean)
+  ).size;
 
   const handleFileSelected = async (file) => {
     setIsParsing(true);
@@ -116,6 +120,7 @@ export function App() {
           <OverviewView
             students={students}
             passThreshold={passThreshold}
+            attendanceThreshold={attendanceThreshold}
             selectedTerm={selectedTerm}
             isCustomUpload={isCustomUpload}
             uploadedFileName={uploadedFileName}
@@ -127,6 +132,7 @@ export function App() {
           <StudentsView
             students={students}
             passThreshold={passThreshold}
+            attendanceThreshold={attendanceThreshold}
             csvControlsProps={csvControlsProps}
           />
         );
@@ -161,6 +167,7 @@ export function App() {
           <OverviewView
             students={students}
             passThreshold={passThreshold}
+            attendanceThreshold={attendanceThreshold}
             selectedTerm={selectedTerm}
             isCustomUpload={isCustomUpload}
             uploadedFileName={uploadedFileName}
@@ -179,6 +186,7 @@ export function App() {
         onClose={() => setIsSidebarOpen(false)}
         selectedTerm={selectedTerm}
         highRiskCount={highRiskCount}
+        departmentCount={departmentCount}
       />
 
       <div className="main-wrapper">
@@ -192,9 +200,11 @@ export function App() {
         />
 
         <main className="main-content">
-          <Suspense fallback={<ViewLoadingFallback label="Loading dashboard section..." />}>
-            {renderActiveView()}
-          </Suspense>
+          <ErrorBoundary key={activeTab}>
+            <Suspense fallback={<ViewLoadingFallback label="Loading dashboard section..." />}>
+              {renderActiveView()}
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     </div>

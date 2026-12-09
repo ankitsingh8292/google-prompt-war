@@ -1,7 +1,6 @@
 import {
-  calculateRiskScore,
   getDashboardKpis,
-  getRiskCategory,
+  getDepartmentStanding,
   getRiskDistribution,
   getSubjectAnalytics,
   getTrendAnalytics,
@@ -21,39 +20,14 @@ export function buildAnonymizedCohortSummary(
     riskDist.map((item) => [item.level.toLowerCase(), item.value])
   );
 
-  const deptGroups = new Map();
-  students.forEach((student) => {
-    const dept = student.department || 'General';
-    if (!deptGroups.has(dept)) {
-      deptGroups.set(dept, {
-        studentCount: 0,
-        totalMarks: 0,
-        totalAttendance: 0,
-        totalRiskScore: 0,
-        highRiskCount: 0,
-      });
-    }
-    const entry = deptGroups.get(dept);
-    const riskScore = calculateRiskScore(student.marks, student.attendance);
-    const category = getRiskCategory(riskScore);
-
-    entry.studentCount += 1;
-    entry.totalMarks += student.marks;
-    entry.totalAttendance += student.attendance;
-    entry.totalRiskScore += riskScore;
-    if (category === 'High') {
-      entry.highRiskCount += 1;
-    }
-  });
-
-  const departmentSummaries = Array.from(deptGroups.entries())
-    .map(([department, stats]) => ({
-      department,
-      studentCount: stats.studentCount,
-      averageMarks: Number((stats.totalMarks / stats.studentCount).toFixed(1)),
-      averageAttendance: Number((stats.totalAttendance / stats.studentCount).toFixed(1)),
-      averageRiskScore: Number((stats.totalRiskScore / stats.studentCount).toFixed(1)),
-      highRiskCount: stats.highRiskCount,
+  const departmentSummaries = getDepartmentStanding(students)
+    .map((item) => ({
+      department: item.dept,
+      studentCount: item.students,
+      averageMarks: item.averageMarks,
+      averageAttendance: item.averageAttendance,
+      averageRiskScore: item.averageRiskScore,
+      highRiskCount: item.highRiskCount,
     }))
     .sort((a, b) => b.averageRiskScore - a.averageRiskScore);
 

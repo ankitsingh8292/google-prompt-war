@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
 import { calculateStudentRisk } from '../data/mockData.js';
+import { downloadCsvFile } from './csvExport.js';
 
 export const REQUIRED_COLUMNS = [
   'id',
@@ -78,33 +79,158 @@ function normalizeRiskLabel(rawValue) {
   return null;
 }
 
+function validateCsvFile(file) {
+  if (!file) {
+    return {
+      ok: false,
+      error: 'No file selected.',
+      details: ['Please choose a .csv file to upload.'],
+    };
+  }
+
+  const fileName = file.name || 'uploaded.csv';
+  if (!fileName.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
+    return {
+      ok: false,
+      error: 'Unsupported file format.',
+      details: [`"${fileName}" does not appear to be a .csv file.`],
+    };
+  }
+
+  if (file.size === 0) {
+    return {
+      ok: false,
+      error: 'The uploaded CSV file is empty.',
+      details: ['Add student rows or download the sample CSV template to get started.'],
+    };
+  }
+
+  return { ok: true, fileName };
+}
+
+function mapCsvHeaders(rawHeaders) {
+  const headerMap = new Map();
+  const subjectColumns = [];
+
+  rawHeaders.forEach((rawHeader) => {
+    const trimmed = rawHeader.trim();
+    if (!trimmed) return;
+    const canonical = resolveCanonicalHeader(trimmed);
+    if (canonical && !headerMap.has(canonical)) {
+      headerMap.set(canonical, trimmed);
+    } else if (!canonical && !KNOWN_CANONICAL_SET.has(trimmed)) {
+      subjectColumns.push(trimmed);
+    }
+  });
+
+  const missingColumns = REQUIRED_COLUMNS.filter((col) => !headerMap.has(col));
+  return { headerMap, subjectColumns, missingColumns };
+}
+
+function parseStudentRow(row, rowNum, headerMap, subjectColumns, seenIds) {
+  const errors = [];
+  const getVal = (canonical) => {
+    const key = headerMap.get(canonical);
+    return key ? String(row[key] ?? '').trim() : '';
+  };
+
+  const id = getVal('id');
+  const name = getVal('name');
+  const department = getVal('department');
+  const semester = getVal('semester');
+  const rawAttendance = getVal('attendance');
+  const rawMarks = getVal('marks');
+
+  if (!id) errors.push(`Row ${rowNum}: Missing required 'id' value.`);
+  if (!name) errors.push(`Row ${rowNum}: Missing required 'name' value.`);
+  if (!department) errors.push(`Row ${rowNum}: Missing required 'department' value.`);
+  if (!semester) errors.push(`Row ${rowNum}: Missing required 'semester' value.`);
+
+  if (id) {
+    if (seenIds.has(id.toLowerCase())) {
+      errors.push(`Row ${rowNum}: Duplicate student ID "${id}".`);
+    }
+    seenIds.add(id.toLowerCase());
+  }
+
+  const attendance = parsePercentageNumber(rawAttendance);
+  if (Number.isNaN(attendance) || attendance < 0 || attendance > 100) {
+    errors.push(
+      `Row ${rowNum}: Invalid attendance "${rawAttendance}" (must be a number between 0 and 100).`
+    );
+  }
+
+  const marks = parsePercentageNumber(rawMarks);
+  if (Number.isNaN(marks) || marks < 0 || marks > 100) {
+    errors.push(
+      `Row ${rowNum}: Invalid marks "${rawMarks}" (must be a number between 0 and 100).`
+    );
+  }
+
+  const rawRisk = getVal('riskLevel');
+  if (rawRisk && !normalizeRiskLabel(rawRisk)) {
+    errors.push(
+      `Row ${rowNum}: Invalid riskLevel "${rawRisk}" (expected Low, Medium, or High).`
+    );
+  }
+
+  const hasValidNumbers =
+    !Number.isNaN(marks) &&
+    marks >= 0 &&
+    marks <= 100 &&
+    !Number.isNaN(attendance) &&
+    attendance >= 0 &&
+    attendance <= 100;
+
+  const { riskScore, riskLevel } = hasValidNumbers
+    ? calculateStudentRisk(marks, attendance)
+    : { riskScore: 0, riskLevel: 'Low' };
+
+  const subjectScores = {};
+  subjectColumns.forEach((colName) => {
+    const rawSubjectVal = String(row[colName] ?? '').trim();
+    if (rawSubjectVal !== '') {
+      const score = parsePercentageNumber(rawSubjectVal);
+      if (Number.isNaN(score) || score < 0 || score > 100) {
+        errors.push(
+          `Row ${rowNum}: Invalid score "${rawSubjectVal}" in subject column "${colName}" (must be 0–100).`
+        );
+      } else {
+        subjectScores[colName] = Number(score.toFixed(1));
+      }
+    }
+  });
+
+  const rawTrend = getVal('trend');
+  const assignmentsCompleted = getVal('assignmentsCompleted') || '—';
+  const subject = getVal('subject');
+  const period = getVal('period');
+
+  return {
+    errors,
+    student: {
+      id,
+      name,
+      department,
+      semester,
+      attendance: Number(attendance.toFixed(1)),
+      marks: Number(marks.toFixed(1)),
+      assignmentsCompleted,
+      riskScore,
+      riskLevel,
+      trend: rawTrend || '0.0%',
+      ...(subject ? { subject } : {}),
+      ...(period ? { period } : {}),
+      ...(Object.keys(subjectScores).length > 0 ? { subjectScores } : {}),
+    },
+  };
+}
+
 export function parseStudentCsv(file) {
   return new Promise((resolve) => {
-    if (!file) {
-      resolve({
-        ok: false,
-        error: 'No file selected.',
-        details: ['Please choose a .csv file to upload.'],
-      });
-      return;
-    }
-
-    const fileName = file.name || 'uploaded.csv';
-    if (!fileName.toLowerCase().endsWith('.csv') && file.type !== 'text/csv') {
-      resolve({
-        ok: false,
-        error: 'Unsupported file format.',
-        details: [`"${fileName}" does not appear to be a .csv file.`],
-      });
-      return;
-    }
-
-    if (file.size === 0) {
-      resolve({
-        ok: false,
-        error: 'The uploaded CSV file is empty.',
-        details: ['Add student rows or download the sample CSV template to get started.'],
-      });
+    const fileCheck = validateCsvFile(file);
+    if (!fileCheck.ok) {
+      resolve(fileCheck);
       return;
     }
 
@@ -140,22 +266,7 @@ export function parseStudentCsv(file) {
           return;
         }
 
-        // Map raw CSV headers to canonical fields and subject columns
-        const headerMap = new Map();
-        const subjectColumns = [];
-
-        rawHeaders.forEach((rawHeader) => {
-          const trimmed = rawHeader.trim();
-          if (!trimmed) return;
-          const canonical = resolveCanonicalHeader(trimmed);
-          if (canonical && !headerMap.has(canonical)) {
-            headerMap.set(canonical, trimmed);
-          } else if (!canonical && !KNOWN_CANONICAL_SET.has(trimmed)) {
-            subjectColumns.push(trimmed);
-          }
-        });
-
-        const missingColumns = REQUIRED_COLUMNS.filter((col) => !headerMap.has(col));
+        const { headerMap, subjectColumns, missingColumns } = mapCsvHeaders(rawHeaders);
         if (missingColumns.length > 0) {
           resolve({
             ok: false,
@@ -183,100 +294,15 @@ export function parseStudentCsv(file) {
         const parsedStudents = [];
 
         rows.forEach((row, index) => {
-          const rowNum = index + 2; // +1 for header, +1 for 1-based line numbers
-          const getVal = (canonical) => {
-            const key = headerMap.get(canonical);
-            return key ? String(row[key] ?? '').trim() : '';
-          };
-
-          const id = getVal('id');
-          const name = getVal('name');
-          const department = getVal('department');
-          const semester = getVal('semester');
-          const rawAttendance = getVal('attendance');
-          const rawMarks = getVal('marks');
-
-          if (!id) rowErrors.push(`Row ${rowNum}: Missing required 'id' value.`);
-          if (!name) rowErrors.push(`Row ${rowNum}: Missing required 'name' value.`);
-          if (!department) rowErrors.push(`Row ${rowNum}: Missing required 'department' value.`);
-          if (!semester) rowErrors.push(`Row ${rowNum}: Missing required 'semester' value.`);
-
-          if (id) {
-            if (seenIds.has(id.toLowerCase())) {
-              rowErrors.push(`Row ${rowNum}: Duplicate student ID "${id}".`);
-            }
-            seenIds.add(id.toLowerCase());
-          }
-
-          const attendance = parsePercentageNumber(rawAttendance);
-          if (Number.isNaN(attendance) || attendance < 0 || attendance > 100) {
-            rowErrors.push(
-              `Row ${rowNum}: Invalid attendance "${rawAttendance}" (must be a number between 0 and 100).`
-            );
-          }
-
-          const marks = parsePercentageNumber(rawMarks);
-          if (Number.isNaN(marks) || marks < 0 || marks > 100) {
-            rowErrors.push(
-              `Row ${rowNum}: Invalid marks "${rawMarks}" (must be a number between 0 and 100).`
-            );
-          }
-
-          const rawRisk = getVal('riskLevel');
-          if (rawRisk && !normalizeRiskLabel(rawRisk)) {
-            rowErrors.push(
-              `Row ${rowNum}: Invalid riskLevel "${rawRisk}" (expected Low, Medium, or High).`
-            );
-          }
-
-          const hasValidNumbers =
-            !Number.isNaN(marks) &&
-            marks >= 0 &&
-            marks <= 100 &&
-            !Number.isNaN(attendance) &&
-            attendance >= 0 &&
-            attendance <= 100;
-
-          const { riskScore, riskLevel } = hasValidNumbers
-            ? calculateStudentRisk(marks, attendance)
-            : { riskScore: 0, riskLevel: 'Low' };
-
-          // Parse optional subject score columns if present
-          const subjectScores = {};
-          subjectColumns.forEach((colName) => {
-            const rawSubjectVal = String(row[colName] ?? '').trim();
-            if (rawSubjectVal !== '') {
-              const score = parsePercentageNumber(rawSubjectVal);
-              if (Number.isNaN(score) || score < 0 || score > 100) {
-                rowErrors.push(
-                  `Row ${rowNum}: Invalid score "${rawSubjectVal}" in subject column "${colName}" (must be 0–100).`
-                );
-              } else {
-                subjectScores[colName] = Number(score.toFixed(1));
-              }
-            }
-          });
-
-          const rawTrend = getVal('trend');
-          const assignmentsCompleted = getVal('assignmentsCompleted') || '—';
-          const subject = getVal('subject');
-          const period = getVal('period');
-
-          parsedStudents.push({
-            id,
-            name,
-            department,
-            semester,
-            attendance: Number(attendance.toFixed(1)),
-            marks: Number(marks.toFixed(1)),
-            assignmentsCompleted,
-            riskScore,
-            riskLevel,
-            trend: rawTrend || '0.0%',
-            ...(subject ? { subject } : {}),
-            ...(period ? { period } : {}),
-            ...(Object.keys(subjectScores).length > 0 ? { subjectScores } : {}),
-          });
+          const { errors, student } = parseStudentRow(
+            row,
+            index + 2,
+            headerMap,
+            subjectColumns,
+            seenIds
+          );
+          rowErrors.push(...errors);
+          parsedStudents.push(student);
         });
 
         if (rowErrors.length > 0) {
@@ -294,7 +320,7 @@ export function parseStudentCsv(file) {
 
         resolve({
           ok: true,
-          fileName,
+          fileName: fileCheck.fileName,
           students: parsedStudents,
           subjectColumnsDetected: subjectColumns.length,
         });
@@ -340,14 +366,5 @@ export const SAMPLE_CSV_ROWS = [
 ];
 
 export function downloadSampleCsv() {
-  const csvString = Papa.unparse(SAMPLE_CSV_ROWS);
-  const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', 'edupulse-student-sample.csv');
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  downloadCsvFile('edupulse-student-sample.csv', Papa.unparse(SAMPLE_CSV_ROWS));
 }
