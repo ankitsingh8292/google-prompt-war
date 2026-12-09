@@ -1419,6 +1419,102 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Lazy Loading Fallbacks */
+.view-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.fallback-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-xs);
+  align-self: flex-start;
+}
+
+.fallback-spinner {
+  color: var(--purple-600);
+}
+
+.fallback-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-900);
+}
+
+.skeleton-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-xs);
+}
+
+.skeleton-panel {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.skeleton-line,
+.skeleton-block {
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--navy-50) 25%, var(--purple-50) 50%, var(--navy-50) 75%);
+  background-size: 200% 100%;
+  animation: edupulse-shimmer 1.5s ease-in-out infinite;
+}
+
+.skeleton-sm {
+  height: 12px;
+  width: 48%;
+}
+
+.skeleton-md {
+  height: 14px;
+  width: 68%;
+}
+
+.skeleton-lg {
+  height: 28px;
+  width: 36%;
+}
+
+.skeleton-block {
+  height: 200px;
+  width: 100%;
+}
+
+.chart-fallback-box {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-light);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+@keyframes edupulse-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1180px) {
   .kpi-grid {
@@ -1486,5 +1582,15 @@
   .search-input-box {
     max-width: 100%;
     min-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line,
+  .skeleton-block {
+    animation: none;
+  }
+  .fallback-spinner {
+    animation: none;
   }
 }

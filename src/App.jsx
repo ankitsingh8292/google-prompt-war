@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   ACADEMIC_TERMS,
   calculateRiskScore,
@@ -6,15 +6,31 @@ import {
   STUDENTS,
 } from './data/mockData';
 import { parseStudentCsv } from './utils/csvParser';
+import { ViewLoadingFallback } from './components/common/LoadingFallback';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
-import { AnalyticsView } from './components/views/AnalyticsView';
-import { OverviewView } from './components/views/OverviewView';
-import { ReportsView } from './components/views/ReportsView';
-import { RiskAnalysisView } from './components/views/RiskAnalysisView';
-import { SettingsView } from './components/views/SettingsView';
-import { StudentsView } from './components/views/StudentsView';
 import './styles/dashboard.css';
+
+const OverviewView = lazy(() =>
+  import('./components/views/OverviewView').then((m) => ({ default: m.OverviewView }))
+);
+const StudentsView = lazy(() =>
+  import('./components/views/StudentsView').then((m) => ({ default: m.StudentsView }))
+);
+const AnalyticsView = lazy(() =>
+  import('./components/views/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const RiskAnalysisView = lazy(() =>
+  import('./components/views/RiskAnalysisView').then((m) => ({
+    default: m.RiskAnalysisView,
+  }))
+);
+const ReportsView = lazy(() =>
+  import('./components/views/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/views/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
 
 export function App() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -175,7 +191,11 @@ export function App() {
           uploadedFileName={uploadedFileName}
         />
 
-        <main className="main-content">{renderActiveView()}</main>
+        <main className="main-content">
+          <Suspense fallback={<ViewLoadingFallback label="Loading dashboard section..." />}>
+            {renderActiveView()}
+          </Suspense>
+        </main>
       </div>
     </div>
   );

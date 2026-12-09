@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Award, CalendarCheck2, CheckCircle2, Users } from 'lucide-react';
 import {
   getDashboardKpis,
@@ -7,13 +8,27 @@ import {
   getTrendAnalytics,
 } from '../../data/mockData';
 import { buildAnonymizedCohortSummary } from '../../utils/insightsPayload';
-import { PerformanceTrendChart } from '../charts/PerformanceTrendChart';
-import { RiskDistributionChart } from '../charts/RiskDistributionChart';
-import { SubjectPerformanceChart } from '../charts/SubjectPerformanceChart';
 import { CsvUploadControls } from '../common/CsvUploadControls';
 import { KpiCard } from '../common/KpiCard';
+import { ChartLoadingFallback } from '../common/LoadingFallback';
 import { AiInsightsPanel } from '../insights/AiInsightsPanel';
 import { StudentTable } from '../students/StudentTable';
+
+const SubjectPerformanceChart = lazy(() =>
+  import('../charts/SubjectPerformanceChart').then((m) => ({
+    default: m.SubjectPerformanceChart,
+  }))
+);
+const PerformanceTrendChart = lazy(() =>
+  import('../charts/PerformanceTrendChart').then((m) => ({
+    default: m.PerformanceTrendChart,
+  }))
+);
+const RiskDistributionChart = lazy(() =>
+  import('../charts/RiskDistributionChart').then((m) => ({
+    default: m.RiskDistributionChart,
+  }))
+);
 
 export function OverviewView({
   students,
@@ -88,19 +103,47 @@ export function OverviewView({
       </section>
 
       <section className="charts-grid-top" aria-label="Subject and trend charts">
-        <SubjectPerformanceChart
-          data={subjectAnalytics.data}
-          title={subjectChartTitle}
-          subtitle={subjectAnalytics.subtitle}
-        />
-        <PerformanceTrendChart
-          data={trendAnalytics.data}
-          subtitle={trendAnalytics.subtitle}
-        />
+        <Suspense
+          fallback={
+            <ChartLoadingFallback
+              title={subjectChartTitle}
+              subtitle={subjectAnalytics.subtitle}
+            />
+          }
+        >
+          <SubjectPerformanceChart
+            data={subjectAnalytics.data}
+            title={subjectChartTitle}
+            subtitle={subjectAnalytics.subtitle}
+          />
+        </Suspense>
+        <Suspense
+          fallback={
+            <ChartLoadingFallback
+              title="Student Performance Trend"
+              subtitle={trendAnalytics.subtitle}
+            />
+          }
+        >
+          <PerformanceTrendChart
+            data={trendAnalytics.data}
+            subtitle={trendAnalytics.subtitle}
+          />
+        </Suspense>
       </section>
 
       <section className="charts-grid-bottom" aria-label="Risk distribution and summary">
-        <RiskDistributionChart data={riskData} />
+        <Suspense
+          fallback={
+            <ChartLoadingFallback
+              title="Risk Distribution"
+              subtitle="Cohort breakdown by academic and attendance risk tier"
+              height={260}
+            />
+          }
+        >
+          <RiskDistributionChart data={riskData} />
+        </Suspense>
         <div className="section-card">
           <div className="section-card-header">
             <div>
